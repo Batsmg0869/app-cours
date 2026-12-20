@@ -42,7 +42,8 @@ Depuis Windows :
 ```bash
 cargo build --release
 ```
-Ou en cross-compilation depuis Linux (avec `mingw-w64` et la cible `x86_64-pc-windows-gnu`) :
+Ou en cross-compilation depuis Linux avec `rustup` et MinGW. Le script installe la cible Rust si elle manque :
 ```bash
 bash build-windows.sh
 ```
+Si nécessaire, installe d'abord le compilateur MinGW (`mingw-w64-gcc` sur Arch ou `gcc-mingw-w64-x86-64` sur Debian/Ubuntu).
