@@ -1,82 +1,48 @@
-# Guide des Commandes Electron
+# Guide des Commandes Rust (HomeworkPlanner)
 
-Ce fichier récapitule les commandes essentielles pour développer et compiler l'application.
-
-> [!IMPORTANT]
-> **Avant de lancer une commande**, assurez-vous d'être positionné dans le dossier du projet dans votre terminal :
-> ```bash
-> cd "/home/batsmg0869/Documents/App cours/mon-app-cours"
-> ```
+Ce fichier récapitule les commandes essentielles pour développer, tester et compiler l'application **100% Rust natif** (`eframe` / `egui`).
 
 ---
 
-## 1. Installation des dépendances
-À exécuter lors de la première installation du projet, ou si de nouvelles dépendances ont été ajoutées dans le fichier `package.json`.
+## 1. Lancer l'application en développement
 ```bash
-npm install
+cargo run
 ```
 
-## 2. Lancer l'application en développement (Test)
-Pour démarrer et tester l'application localement.
-
-**Méthode par défaut (Electron Forge) :**
+## 2. Vérifier et lancer les tests unitaires
 ```bash
-npm start
+cargo check
+cargo test
 ```
 
-**Méthode directe (si Electron Forge pose problème) :**
+## 3. Compiler le binaire optimisé (Release)
 ```bash
-npx electron .
+cargo build --release
+```
+Le binaire natif est généré dans `target/release/homework-planner`.
+
+## 4. Générer le paquet Arch Linux / CachyOS (.pkg.tar.zst)
+```bash
+bash build-arch.sh
+```
+Le paquet Pacman et les archives portables sont créés dans `out/make/arch/`.
+
+Pour installer :
+```bash
+sudo pacman -U out/make/arch/homework-planner-1.0.0_beta.1-1-x86_64.pkg.tar.zst
 ```
 
-## 3. Compiler et générer les builds sur Linux (Arch Linux / CachyOS & autres)
-
-### Pour Arch Linux & CachyOS (Recommandé) : Paquet natif Pacman + Archives
-Génère le paquet `.pkg.tar.zst` prêt pour `pacman`, ainsi que les archives `.tar.gz` et `.zip` :
-```bash
-npm run build:arch
-```
-*(ou `bash build-arch.sh`)*
-
-### 📂 Où trouver les fichiers générés pour Arch / CachyOS ?
-Les paquets sont créés dans :
-`out/make/arch/`
-
-| Fichier | Format | Utilisation |
-|---------|--------|-------------|
-| `homework-planner-2.2.2-1-x86_64.pkg.tar.zst` | **Paquet Pacman natif** | Installation directe système avec icône et raccourci |
-| `homework-planner-2.2.2-linux-x86_64.tar.gz` | Archive Tarball | Version portable sans installation |
-| `homework-planner-2.2.2-linux-x86_64.zip` | Archive Zip | Version portable |
-| `out/homework-planner-linux-x64/` | Dossier binaire | Lancement direct sans archive |
-
-### 🚀 Installer le paquet sur Arch Linux / CachyOS
-```bash
-sudo pacman -U out/make/arch/homework-planner-2.2.2-1-x86_64.pkg.tar.zst
-```
-
-### Pour désinstaller :
+Pour désinstaller :
 ```bash
 sudo pacman -R homework-planner
 ```
 
----
-
-### Pour Debian / Ubuntu / Fedora (Deb & Rpm)
-Si vous disposez de `dpkg` et `rpm-build` installés :
+## 5. Compiler pour Windows
+Depuis Windows :
 ```bash
-npm run make
+cargo build --release
 ```
-Les paquets seront dans `out/make/deb/x64/` et `out/make/rpm/x64/`.
-
-## 4. Créer l'installateur Windows
-
-Depuis Windows (PowerShell, CMD ou Git Bash), lancez :
+Ou en cross-compilation depuis Linux (avec `mingw-w64` et la cible `x86_64-pc-windows-gnu`) :
 ```bash
-npm run build:windows
+bash build-windows.sh
 ```
-
-L'installateur généré se trouve dans :
-`out/make/squirrel.windows/x64/`
-
-Le fichier `Setup.exe` permet d'installer l'application sur Windows. Le dossier `out/homework-planner-win32-x64/` reste une version portable créée par `npm run package`.
-

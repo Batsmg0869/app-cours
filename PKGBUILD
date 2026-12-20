@@ -1,32 +1,28 @@
 # Maintainer: Batsmg0869
 pkgname=homework-planner
-pkgver=2.2.2
+pkgver=1.0.0_beta.1
 pkgrel=1
-pkgdesc="Application de gestion de devoirs pour les étudiants"
+pkgdesc="Application de gestion de devoirs pour les étudiants (Rust natif)"
 arch=('x86_64')
-url="https://github.com/Batsmg0869/HomeworkPlanner"
+url="https://github.com/Batsmg0869/app-cours"
 license=('MIT')
-depends=('gtk3' 'nss' 'alsa-lib' 'libxss')
-makedepends=('nodejs' 'npm')
+depends=('gtk3' 'alsa-lib' 'dbus' 'poppler' 'libxkbcommon')
+makedepends=('rust' 'cargo')
 source=()
 
 build() {
   cd "$srcdir/.."
-  npm install
-  npx electron-forge package
+  cargo build --release --locked
 }
 
 package() {
   cd "$srcdir/.."
-  install -dm755 "$pkgdir/usr/lib/$pkgname"
-  cp -r "out/$pkgname-linux-x64"/* "$pkgdir/usr/lib/$pkgname/"
-
-  install -dm755 "$pkgdir/usr/bin"
-  cat << 'EOF' > "$pkgdir/usr/bin/$pkgname"
-#!/bin/bash
-exec /usr/lib/homework-planner/homework-planner "$@"
-EOF
-  chmod 755 "$pkgdir/usr/bin/$pkgname"
+  install -Dm755 "target/release/$pkgname" "$pkgdir/usr/bin/$pkgname"
+  install -dm755 "$pkgdir/usr/share/$pkgname"
+  if [ -d "Cours" ]; then
+    cp -r "Cours" "$pkgdir/usr/share/$pkgname/"
+  fi
+  install -Dm644 "data.json" "$pkgdir/usr/share/$pkgname/data.json"
 
   install -dm755 "$pkgdir/usr/share/applications"
   cat << EOF > "$pkgdir/usr/share/applications/$pkgname.desktop"
@@ -38,7 +34,7 @@ Terminal=false
 Type=Application
 Icon=$pkgname
 Categories=Office;Education;Utility;
-StartupWMClass=homework-planner
+StartupWMClass=com.batsmg0869.planner
 EOF
 
   install -Dm644 "favicon.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/$pkgname.png"

@@ -1,0 +1,36 @@
+[package]
+name = "homework-planner"
+version = "1.0.0-beta.1"
+edition = "2024"
+description = "Application de gestion de devoirs pour les étudiants."
+authors = ["Batsmg0869"]
+
+[[bin]]
+name = "homework-planner"
+path = "src/main.rs"
+
+[dependencies]
+eframe = "0.31"
+egui-phosphor = "0.9"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+chrono = { version = "0.4", features = ["serde"] }
+directories = "6.0"
+rfd = "0.15"
+open = "5.3"
+image = { version = "0.25", default-features = false, features = ["png", "ico"] }
+rodio = "0.20"
+ureq = { version = "3.0", features = ["json"] }
+sha2 = "0.10"
+notify-rust = "4.11"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ksni = "0.2"
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+tray-icon = "0.19"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true

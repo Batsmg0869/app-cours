@@ -1,0 +1,11 @@
+pub mod courses;
+pub mod dashboard;
+pub mod grades;
+pub mod history;
+pub mod home;
+pub mod modals;
+pub mod schedule;
+pub mod settings;
+pub mod sidebar;
+pub mod tasks;
+pub mod topbar;
