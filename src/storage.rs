@@ -149,13 +149,19 @@ pub fn pick_and_save_attachment(pdf_only: bool) -> Result<Option<String>, String
 }
 
 pub fn copy_to_attachments(source: &Path) -> Result<PathBuf, String> {
+    static NEXT_ATTACH_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let attachments_dir = get_attachments_dir();
     let file_name = source
         .file_name()
         .and_then(|s| s.to_str())
         .unwrap_or("document.pdf");
     let ts = chrono::Utc::now().timestamp_millis();
-    let dest = attachments_dir.join(format!("{ts}_{file_name}"));
+    let seq = NEXT_ATTACH_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let mut dest = attachments_dir.join(format!("{ts}_{seq}_{file_name}"));
+    while dest.exists() {
+        let retry = NEXT_ATTACH_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        dest = attachments_dir.join(format!("{ts}_{retry}_{file_name}"));
+    }
     fs::copy(source, &dest).map_err(|e| format!("Impossible de copier le fichier: {e}"))?;
     Ok(dest)
 }

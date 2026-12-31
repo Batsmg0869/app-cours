@@ -32,8 +32,7 @@ pub fn render_active_modal(
             .modal_opened_at
             .map(|t| t.elapsed().as_secs_f32())
             .unwrap_or(1.0);
-        let raw = (elapsed / 0.16).clamp(0.0, 1.0);
-        1.0 - (1.0 - raw).powi(3)
+        widgets::ease_out_cubic(elapsed / 0.20)
     };
 
     // Dark translucent backdrop with smooth fade-in
@@ -1365,9 +1364,11 @@ fn render_simulator_modal(
     let mut sum = 0.0;
     let mut coef_sum = 0.0;
     for g in &app.data.grades {
-        let c = if g.weight > 0.0 { g.weight } else { 1.0 };
-        let m = g.max.unwrap_or(20.0).max(1.0);
-        sum += ((g.value / m) * 20.0) * c;
+        let Some(norm) = g.normalized_on_20() else {
+            continue;
+        };
+        let c = g.effective_weight();
+        sum += norm * c;
         coef_sum += c;
     }
     let new_avg = if coef_sum > 0.0 {

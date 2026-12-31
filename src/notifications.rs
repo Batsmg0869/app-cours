@@ -46,14 +46,13 @@ fn check_and_notify(shared_data: &Arc<Mutex<AppData>>, startup_only_urgent: bool
         return;
     }
 
-    let today = Local::now().date_naive();
-    let tomorrow = today + chrono::Duration::days(1);
+    let tomorrow = Local::now().date_naive() + chrono::Duration::days(1);
 
     let urgent: Vec<_> = pending
         .iter()
         .filter(|t| {
             parse_date(&t.due_date)
-                .map(|d| d >= today && d <= tomorrow)
+                .map(|d| d <= tomorrow)
                 .unwrap_or(false)
         })
         .collect();

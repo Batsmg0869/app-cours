@@ -241,7 +241,7 @@ pub fn render(app: &mut HomeworkApp, ui: &mut egui::Ui, palette: &ThemePalette) 
                                         rect.center(),
                                         egui::Align2::CENTER_CENTER,
                                         ic::PLUS,
-                                        FontId::proportional(14.0),
+                                        FontId::new(15.0, egui::FontFamily::Name("icons".into())),
                                         palette.primary,
                                     );
                                 }

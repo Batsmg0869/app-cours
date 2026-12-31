@@ -99,6 +99,9 @@ pub fn render(app: &mut HomeworkApp, ui: &mut egui::Ui, palette: &ThemePalette) 
         egui::ScrollArea::vertical()
             .id_salt("sidebar_nav_scroll")
             .show(ui, |ui| {
+                let mut active_center_y: Option<f32> = None;
+                let mut indicator_left_x: Option<f32> = None;
+
                 for &(tab, label, icon, badge) in nav_items {
                     let is_active = app.active_tab == tab;
                     let rounding = if palette.is_minecraft {
@@ -116,38 +119,56 @@ pub fn render(app: &mut HomeworkApp, ui: &mut egui::Ui, palette: &ThemePalette) 
                         );
                         let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
 
-                        let fill = if is_active {
-                            palette.bg_active_nav
-                        } else if resp.hovered() {
-                            palette.bg_card_hover
+                        let hover_t = if palette.is_minecraft {
+                            if resp.hovered() { 1.0 } else { 0.0 }
                         } else {
-                            Color32::TRANSPARENT
+                            ui.ctx().animate_bool_with_time(
+                                resp.id.with("nav_hov"),
+                                resp.hovered(),
+                                0.14,
+                            )
                         };
-                        let stroke = if is_active {
-                            Stroke::new(1.0_f32, palette.border_active)
+                        let active_t = if palette.is_minecraft {
+                            if is_active { 1.0 } else { 0.0 }
                         } else {
-                            Stroke::NONE
+                            ui.ctx().animate_bool_with_time(
+                                resp.id.with("nav_act"),
+                                is_active,
+                                0.18,
+                            )
                         };
+
+                        if is_active {
+                            active_center_y = Some(row_rect.center().y);
+                            indicator_left_x = Some(row_rect.left() - 3.0);
+                        }
+
+                        let hover_fill = widgets::lerp_color(
+                            Color32::TRANSPARENT,
+                            palette.bg_card_hover,
+                            hover_t * 0.85,
+                        );
+                        let fill = widgets::lerp_color(hover_fill, palette.bg_active_nav, active_t);
+                        let stroke_col = widgets::lerp_color(
+                            Color32::TRANSPARENT,
+                            palette.border_active,
+                            active_t,
+                        );
+                        let stroke = Stroke::new(1.0_f32, stroke_col);
 
                         ui.painter()
                             .rect(row_rect, rounding, fill, stroke, egui::StrokeKind::Inside);
 
-                        // Glowing left active indicator pill
-                        if is_active {
-                            let ind_rect = Rect::from_min_max(
-                                Pos2::new(row_rect.left() - 3.0, row_rect.top() + 8.0),
-                                Pos2::new(row_rect.left() + 1.5, row_rect.bottom() - 8.0),
-                            );
-                            ui.painter().rect_filled(
-                                ind_rect,
-                                if palette.is_minecraft {
-                                    CornerRadius::ZERO
-                                } else {
-                                    CornerRadius::same(3)
-                                },
-                                palette.primary,
-                            );
-                        }
+                        let icon_col = widgets::lerp_color(
+                            widgets::lerp_color(palette.text_muted, palette.text_dim, hover_t),
+                            palette.primary,
+                            active_t,
+                        );
+                        let text_col = widgets::lerp_color(
+                            palette.text_dim,
+                            palette.text,
+                            active_t.max(hover_t * 0.7),
+                        );
 
                         // Icon + Label + Badge inside row_rect
                         let mut child_ui = ui.new_child(
@@ -155,11 +176,7 @@ pub fn render(app: &mut HomeworkApp, ui: &mut egui::Ui, palette: &ThemePalette) 
                                 .max_rect(row_rect.shrink2(Vec2::new(12.0, 0.0)))
                                 .layout(egui::Layout::left_to_right(egui::Align::Center)),
                         );
-                        child_ui.label(widgets::icon_rich(icon, 16.5, if is_active {
-                                palette.primary
-                            } else {
-                                palette.text_muted
-                            }));
+                        child_ui.label(widgets::icon_rich(icon, 16.5, icon_col));
                         child_ui.add_space(4.0);
                         child_ui.label(
                             RichText::new(label)
@@ -171,11 +188,7 @@ pub fn render(app: &mut HomeworkApp, ui: &mut egui::Ui, palette: &ThemePalette) 
                                         font_semibold()
                                     },
                                 ))
-                                .color(if is_active {
-                                    palette.text
-                                } else {
-                                    palette.text_dim
-                                }),
+                                .color(text_col),
                         );
 
                         if let Some(count) = badge {
@@ -208,6 +221,29 @@ pub fn render(app: &mut HomeworkApp, ui: &mut egui::Ui, palette: &ThemePalette) 
                         }
                     });
                     ui.add_space(3.0);
+                }
+
+                // Smoothly sliding active indicator pill along Y
+                if let (Some(target_y), Some(ind_x)) = (active_center_y, indicator_left_x) {
+                    let ind_id = ui.make_persistent_id("sidebar_active_pill_y");
+                    let smooth_y = if palette.is_minecraft {
+                        target_y
+                    } else {
+                        ui.ctx().animate_value_with_time(ind_id, target_y, 0.22)
+                    };
+                    let ind_rect = Rect::from_min_max(
+                        Pos2::new(ind_x, smooth_y - 11.5),
+                        Pos2::new(ind_x + 4.5, smooth_y + 11.5),
+                    );
+                    ui.painter().rect_filled(
+                        ind_rect,
+                        if palette.is_minecraft {
+                            CornerRadius::ZERO
+                        } else {
+                            CornerRadius::same(3)
+                        },
+                        palette.primary,
+                    );
                 }
             });
     });

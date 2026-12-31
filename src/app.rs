@@ -384,45 +384,51 @@ impl HomeworkApp {
             self.modal_opened_at = self.active_modal.map(|_| Instant::now());
         }
 
+        let modal_open = self.active_modal.is_some();
+        let text_input_focused = ctx.wants_keyboard_input();
+
         ctx.input(|i| {
-            if i.key_pressed(egui::Key::Escape) && self.active_modal.is_some() {
+            if i.key_pressed(egui::Key::Escape) && modal_open {
                 if self.active_modal == Some(ActiveModal::PdfViewer) {
                     self.pdf_viewer.close();
                 }
                 self.active_modal = None;
             }
-            if i.modifiers.ctrl && i.key_pressed(egui::Key::N) {
-                self.open_new_task_modal();
-            }
-            if i.modifiers.ctrl && i.key_pressed(egui::Key::S) && self.save_now() {
-                self.saved_recently_until = Some(Instant::now() + Duration::from_secs(2));
-                self.show_toast(
-                    "Toutes les modifications sont enregistrées !",
-                    ToastKind::Success,
-                );
-            }
-            if i.modifiers.ctrl {
-                let target = if i.key_pressed(egui::Key::Num1) {
-                    Some(ActiveTab::Home)
-                } else if i.key_pressed(egui::Key::Num2) {
-                    Some(ActiveTab::Tasks)
-                } else if i.key_pressed(egui::Key::Num3) {
-                    Some(ActiveTab::Courses)
-                } else if i.key_pressed(egui::Key::Num4) {
-                    Some(ActiveTab::Dashboard)
-                } else if i.key_pressed(egui::Key::Num5) {
-                    Some(ActiveTab::Grades)
-                } else if i.key_pressed(egui::Key::Num6) {
-                    Some(ActiveTab::Schedule)
-                } else if i.key_pressed(egui::Key::Num7) {
-                    Some(ActiveTab::History)
-                } else if i.key_pressed(egui::Key::Num8) {
-                    Some(ActiveTab::Settings)
-                } else {
-                    None
-                };
-                if let Some(t) = target {
-                    self.set_tab(t);
+
+            if !modal_open && !text_input_focused {
+                if i.modifiers.ctrl && i.key_pressed(egui::Key::N) {
+                    self.open_new_task_modal();
+                }
+                if i.modifiers.ctrl && i.key_pressed(egui::Key::S) && self.save_now() {
+                    self.saved_recently_until = Some(Instant::now() + Duration::from_secs(2));
+                    self.show_toast(
+                        "Toutes les modifications sont enregistrées !",
+                        ToastKind::Success,
+                    );
+                }
+                if i.modifiers.ctrl {
+                    let target = if i.key_pressed(egui::Key::Num1) {
+                        Some(ActiveTab::Home)
+                    } else if i.key_pressed(egui::Key::Num2) {
+                        Some(ActiveTab::Tasks)
+                    } else if i.key_pressed(egui::Key::Num3) {
+                        Some(ActiveTab::Courses)
+                    } else if i.key_pressed(egui::Key::Num4) {
+                        Some(ActiveTab::Dashboard)
+                    } else if i.key_pressed(egui::Key::Num5) {
+                        Some(ActiveTab::Grades)
+                    } else if i.key_pressed(egui::Key::Num6) {
+                        Some(ActiveTab::Schedule)
+                    } else if i.key_pressed(egui::Key::Num7) {
+                        Some(ActiveTab::History)
+                    } else if i.key_pressed(egui::Key::Num8) {
+                        Some(ActiveTab::Settings)
+                    } else {
+                        None
+                    };
+                    if let Some(t) = target {
+                        self.set_tab(t);
+                    }
                 }
             }
             if self.active_modal == Some(ActiveModal::PdfViewer) {
@@ -453,6 +459,9 @@ impl HomeworkApp {
     }
 
     pub fn open_new_task_modal(&mut self) {
+        if self.active_modal == Some(ActiveModal::PdfViewer) {
+            self.pdf_viewer.close();
+        }
         let default_subj = self
             .data
             .courses_list
@@ -809,26 +818,34 @@ impl eframe::App for HomeworkApp {
         let palette = self.palette();
 
         let animating_tab =
-            !palette.is_minecraft && self.tab_changed_at.elapsed() < Duration::from_millis(200);
+            !palette.is_minecraft && self.tab_changed_at.elapsed() < Duration::from_millis(240);
         let animating_modal = !palette.is_minecraft
             && self
                 .modal_opened_at
-                .map(|t| t.elapsed() < Duration::from_millis(200))
+                .map(|t| t.elapsed() < Duration::from_millis(220))
                 .unwrap_or(false);
+        let animating_toast = !palette.is_minecraft
+            && self.toasts.iter().any(|t| {
+                let age = t.created_at.elapsed().as_secs_f32();
+                age < 0.28 || age > 3.10
+            });
 
-        // Keep continuous repainting only while a short transition is active.
-        if animating_tab || animating_modal {
-            ctx.request_repaint();
-        } else if !self.toasts.is_empty()
+        // Repaint at full frame rate during any active visual transition or toast slide/fade.
+        if animating_tab
+            || animating_modal
+            || animating_toast
             || matches!(
                 self.download_state,
                 DownloadState::Downloading | DownloadState::Cancelling
             )
+        {
+            ctx.request_repaint();
+        } else if !self.toasts.is_empty()
             || self.dirty_save_at.is_some()
             || self.loading_releases
             || self.checking_updates
         {
-            ctx.request_repaint_after(Duration::from_millis(200));
+            ctx.request_repaint_after(Duration::from_millis(120));
         } else {
             ctx.request_repaint_after(Duration::from_secs(1));
         }
@@ -921,12 +938,14 @@ impl eframe::App for HomeworkApp {
 fn render_current_tab(app: &mut HomeworkApp, ui: &mut egui::Ui, palette: &ThemePalette) {
     if !palette.is_minecraft {
         let elapsed = app.tab_changed_at.elapsed().as_secs_f32();
-        let t = (elapsed / 0.16).clamp(0.0, 1.0);
-        // Ease-out cubic slide-in
-        let ease = 1.0 - (1.0 - t).powi(3);
-        let offset_y = (1.0 - ease) * 10.0;
-        if offset_y > 0.2 {
+        let t = (elapsed / 0.22).clamp(0.0, 1.0);
+        let ease = widgets::ease_out_cubic(t);
+        let offset_y = (1.0 - ease) * 14.0;
+        if offset_y > 0.15 {
             ui.add_space(offset_y);
+        }
+        if ease < 0.999 {
+            ui.set_opacity(0.25 + 0.75 * ease);
         }
     }
     match app.active_tab {

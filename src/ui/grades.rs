@@ -191,9 +191,11 @@ pub fn render(app: &mut HomeworkApp, ui: &mut egui::Ui, palette: &ThemePalette) 
                     let mut sum = 0.0;
                     let mut coef_sum = 0.0;
                     for g in &filtered_grades {
-                        let c = if g.weight > 0.0 { g.weight } else { 1.0 };
-                        let m = g.max.unwrap_or(20.0).max(1.0);
-                        sum += ((g.value / m) * 20.0) * c;
+                        let Some(norm) = g.normalized_on_20() else {
+                            continue;
+                        };
+                        let c = g.effective_weight();
+                        sum += norm * c;
                         coef_sum += c;
                     }
                     let needed = app.grades_target_avg * (coef_sum + 1.0) - sum;
@@ -258,8 +260,7 @@ pub fn render(app: &mut HomeworkApp, ui: &mut egui::Ui, palette: &ThemePalette) 
                     .clone()
                     .filter(|s| !s.trim().is_empty())
                     .unwrap_or_else(|| format!("{} (#{})", g.subject, i + 1));
-                let m = g.max.unwrap_or(20.0).max(1.0);
-                let val = ((g.value / m) * 20.0) as f32;
+                let val = g.normalized_on_20().unwrap_or(0.0) as f32;
                 LinePoint {
                     label: lbl,
                     value: val,
@@ -284,10 +285,12 @@ pub fn render(app: &mut HomeworkApp, ui: &mut egui::Ui, palette: &ThemePalette) 
 
     let mut subj_map: BTreeMap<String, (f64, f64, usize)> = BTreeMap::new();
     for g in &filtered_grades {
+        let Some(norm) = g.normalized_on_20() else {
+            continue;
+        };
         let entry = subj_map.entry(g.subject.clone()).or_insert((0.0, 0.0, 0));
-        let c = if g.weight > 0.0 { g.weight } else { 1.0 };
-        let m = g.max.unwrap_or(20.0).max(1.0);
-        entry.0 += ((g.value / m) * 20.0) * c;
+        let c = g.effective_weight();
+        entry.0 += norm * c;
         entry.1 += c;
         entry.2 += 1;
     }

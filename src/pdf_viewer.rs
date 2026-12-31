@@ -231,12 +231,14 @@ fn render_pdf_page(
     page: usize,
     max_dimension: u32,
 ) -> Result<egui::ColorImage, String> {
+    static NEXT_TEMP_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = NEXT_TEMP_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let unique = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
     let output_prefix = std::env::temp_dir().join(format!(
-        "homework-planner-pdf-{}-{unique}",
+        "homework-planner-pdf-{}-{unique}-{seq}",
         std::process::id()
     ));
     let output_path = output_prefix.with_extension("png");

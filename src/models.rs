@@ -271,6 +271,30 @@ impl AppData {
     }
 }
 
+impl Grade {
+    pub fn effective_max(&self) -> f64 {
+        match self.max {
+            Some(m) if m.is_finite() && m > 0.0 => m,
+            _ => 20.0,
+        }
+    }
+
+    pub fn effective_weight(&self) -> f64 {
+        if self.weight.is_finite() && self.weight > 0.0 {
+            self.weight
+        } else {
+            1.0
+        }
+    }
+
+    pub fn normalized_on_20(&self) -> Option<f64> {
+        if !self.value.is_finite() {
+            return None;
+        }
+        Some((self.value / self.effective_max()) * 20.0)
+    }
+}
+
 /// Computes weighted average normalized on /20.
 pub fn compute_weighted_average(grades: &[&Grade]) -> Option<f64> {
     if grades.is_empty() {
@@ -279,10 +303,10 @@ pub fn compute_weighted_average(grades: &[&Grade]) -> Option<f64> {
     let mut sum = 0.0;
     let mut total_coef = 0.0;
     for g in grades {
-        let max = g.max.unwrap_or(20.0);
-        let max = if max > 0.0 { max } else { 20.0 };
-        let coef = if g.weight > 0.0 { g.weight } else { 1.0 };
-        let normalized = (g.value / max) * 20.0;
+        let Some(normalized) = g.normalized_on_20() else {
+            continue;
+        };
+        let coef = g.effective_weight();
         sum += normalized * coef;
         total_coef += coef;
     }
@@ -379,5 +403,32 @@ mod tests {
             .map(|_| Id::from_timestamp())
             .collect();
         assert_eq!(ids.len(), 1000);
+    }
+
+    #[test]
+    fn weighted_average_ignores_nan_and_normalizes_invalid_max_to_20() {
+        let bad_max = Grade {
+            id: Id::Num(1),
+            subject: "Maths".into(),
+            value: 14.0,
+            max: Some(0.0),
+            weight: 0.0,
+            title: None,
+            trimester: None,
+            date: String::new(),
+        };
+        let nan_grade = Grade {
+            id: Id::Num(2),
+            subject: "Maths".into(),
+            value: f64::NAN,
+            max: Some(20.0),
+            weight: 1.0,
+            title: None,
+            trimester: None,
+            date: String::new(),
+        };
+        assert_eq!(bad_max.normalized_on_20(), Some(14.0));
+        assert_eq!(bad_max.effective_weight(), 1.0);
+        assert_eq!(compute_weighted_average(&[&bad_max, &nan_grade]), Some(14.0));
     }
 }

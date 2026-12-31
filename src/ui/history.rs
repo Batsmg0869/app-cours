@@ -41,27 +41,13 @@ pub fn render(app: &mut HomeworkApp, ui: &mut egui::Ui, palette: &ThemePalette) 
     if total_completed > 0 {
         let search_resp = widgets::card_frame(palette, None).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.add_sized(
-                    [280.0, 32.0],
-                    egui::TextEdit::singleline(&mut app.history_search).hint_text(format!(
-                        "{} Filtrer les devoirs archivés...",
-                        ic::MAGNIFYING_GLASS
-                    )),
-                );
-                if !app.history_search.is_empty()
-                    && widgets::icon_action_button(
-                        ui,
-                        palette,
-                        ic::X,
-                        palette.text_muted,
-                        "Effacer",
-                    )
-                    .clicked()
-                {
-                    app.history_search.clear();
-                }
-            });
+            widgets::search_box(
+                ui,
+                palette,
+                &mut app.history_search,
+                "Filtrer les devoirs archivés...",
+                290.0,
+            );
         });
         widgets::paint_glass_top_highlight(ui, search_resp.response.rect, palette);
         ui.add_space(12.0);

@@ -57,6 +57,18 @@ pub fn icon_rich(icon: &str, size: f32, color: Color32) -> RichText {
         .color(color)
 }
 
+pub fn ease_out_cubic(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    1.0 - (1.0 - t).powi(3)
+}
+
+pub fn ease_out_back(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    let c1 = 1.70158_f32;
+    let c3 = c1 + 1.0;
+    1.0 + c3 * (t - 1.0).powi(3) + c1 * (t - 1.0).powi(2)
+}
+
 pub fn lerp_color(a: Color32, b: Color32, t: f32) -> Color32 {
     let t = t.clamp(0.0, 1.0);
     let mix = |x: u8, y: u8| -> u8 { ((x as f32) + ((y as f32) - (x as f32)) * t).round() as u8 };
@@ -518,18 +530,15 @@ pub fn toggle_switch(ui: &mut egui::Ui, palette: &ThemePalette, on: &mut bool) -
         CornerRadius::same(13)
     };
 
-    let bg = if *on {
-        palette.primary
+    let bg = lerp_color(palette.bg_input, palette.primary, how_on);
+    let hover_t = if palette.is_minecraft {
+        0.0
     } else {
-        palette.bg_input
+        ui.ctx()
+            .animate_bool_with_time(response.id.with("sw_hov"), response.hovered(), 0.14)
     };
-    let border_col = if response.hovered() {
-        palette.primary
-    } else if *on {
-        palette.primary_hover
-    } else {
-        palette.border
-    };
+    let rest_border = lerp_color(palette.border, palette.primary_hover, how_on);
+    let border_col = lerp_color(rest_border, palette.primary, hover_t);
 
     let painter = ui.painter();
     painter.rect(
@@ -556,7 +565,7 @@ pub fn toggle_switch(ui: &mut egui::Ui, palette: &ThemePalette, on: &mut bool) -
     response.changed()
 }
 
-/// Custom sleek checkbox with primary fill and crisp checkmark.
+/// Custom sleek checkbox with smooth fill and animated checkmark draw-in.
 pub fn styled_checkbox(ui: &mut egui::Ui, palette: &ThemePalette, checked: &mut bool) -> bool {
     let desired_size = Vec2::splat(20.0);
     let (rect, mut response) = ui.allocate_exact_size(desired_size, egui::Sense::click());
@@ -566,23 +575,26 @@ pub fn styled_checkbox(ui: &mut egui::Ui, palette: &ThemePalette, checked: &mut 
     }
     response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
 
+    let check_t = if palette.is_minecraft {
+        if *checked { 1.0 } else { 0.0 }
+    } else {
+        ui.ctx()
+            .animate_bool_with_time(response.id.with("chk"), *checked, 0.16)
+    };
+    let hover_t = if palette.is_minecraft {
+        0.0
+    } else {
+        ui.ctx()
+            .animate_bool_with_time(response.id.with("chk_hov"), response.hovered(), 0.12)
+    };
+
     let rounding = if palette.is_minecraft {
         CornerRadius::ZERO
     } else {
         CornerRadius::same(6)
     };
-    let fill = if *checked {
-        palette.primary
-    } else {
-        palette.bg_input
-    };
-    let stroke_col = if *checked {
-        palette.primary
-    } else if response.hovered() {
-        palette.primary
-    } else {
-        palette.border
-    };
+    let fill = lerp_color(palette.bg_input, palette.primary, check_t);
+    let stroke_col = lerp_color(palette.border, palette.primary, check_t.max(hover_t));
 
     let painter = ui.painter();
     painter.rect(
@@ -593,12 +605,27 @@ pub fn styled_checkbox(ui: &mut egui::Ui, palette: &ThemePalette, checked: &mut 
         egui::StrokeKind::Inside,
     );
 
-    if *checked {
+    if check_t > 0.02 {
         let p1 = Pos2::new(rect.left() + 4.5, rect.center().y + 0.5);
         let p2 = Pos2::new(rect.center().x - 1.0, rect.bottom() - 5.0);
         let p3 = Pos2::new(rect.right() - 4.5, rect.top() + 5.5);
-        painter.line_segment([p1, p2], Stroke::new(2.2_f32, Color32::WHITE));
-        painter.line_segment([p2, p3], Stroke::new(2.2_f32, Color32::WHITE));
+        let stroke = Stroke::new(2.2_f32, Color32::WHITE.gamma_multiply(check_t.clamp(0.0, 1.0)));
+
+        let seg1_t = (check_t / 0.45).clamp(0.0, 1.0);
+        let mid = Pos2::new(
+            egui::lerp(p1.x..=p2.x, seg1_t),
+            egui::lerp(p1.y..=p2.y, seg1_t),
+        );
+        painter.line_segment([p1, mid], stroke);
+
+        if check_t > 0.45 {
+            let seg2_t = ((check_t - 0.45) / 0.55).clamp(0.0, 1.0);
+            let end = Pos2::new(
+                egui::lerp(p2.x..=p3.x, seg2_t),
+                egui::lerp(p2.y..=p3.y, seg2_t),
+            );
+            painter.line_segment([p2, end], stroke);
+        }
     }
 
     response.changed()
@@ -678,7 +705,7 @@ pub fn draw_pie_chart(
     let pointer_pos = response.hover_pos();
     let mut hovered_slice: Option<(&PieSlice, f32)> = None;
 
-    for slice in slices {
+    for (slice_idx, slice) in slices.iter().enumerate() {
         if slice.value <= 0.0 {
             continue;
         }
@@ -688,7 +715,7 @@ pub fn draw_pie_chart(
         let is_hovered = if let Some(pos) = pointer_pos {
             let d = pos - center;
             let dist = d.length();
-            if dist >= inner_r && dist <= base_outer_r + 6.0 {
+            if dist >= inner_r && dist <= base_outer_r + 8.0 {
                 let mut angle = d.y.atan2(d.x);
                 while angle < -PI / 2.0 {
                     angle += TAU;
@@ -708,11 +735,16 @@ pub fn draw_pie_chart(
             hovered_slice = Some((slice, (slice.value / total) * 100.0));
         }
 
-        let outer_r = if is_hovered {
-            base_outer_r + 5.0
+        let hover_t = if palette.is_minecraft {
+            if is_hovered { 1.0 } else { 0.0 }
         } else {
-            base_outer_r
+            ui.ctx().animate_bool_with_time(
+                response.id.with(("pie_slice", slice_idx)),
+                is_hovered,
+                0.15,
+            )
         };
+        let outer_r = base_outer_r + hover_t * 6.0;
 
         let steps = ((sweep / TAU) * 56.0).ceil().max(6.0) as usize;
         if doughnut {
@@ -983,13 +1015,14 @@ pub fn render_toasts(ctx: &egui::Context, palette: &ThemePalette, toasts: &[Toas
             ui.vertical(|ui| {
                 for t in toasts {
                     let age = now.duration_since(t.created_at).as_secs_f32();
-                    let fade_in = (age / 0.18).clamp(0.0, 1.0);
-                    let fade_out = ((3.5 - age) / 0.30).clamp(0.0, 1.0);
+                    let raw_in = (age / 0.22).clamp(0.0, 1.0);
+                    let fade_in = ease_out_cubic(raw_in);
+                    let fade_out = ease_out_cubic(((3.5 - age) / 0.35).clamp(0.0, 1.0));
                     let alpha = (fade_in * fade_out).clamp(0.0, 1.0);
                     let slide_x = if palette.is_minecraft {
                         0.0
                     } else {
-                        (1.0 - fade_in) * 28.0
+                        (1.0 - ease_out_back(raw_in)) * 30.0
                     };
 
                     let (accent, icon) = match t.kind {
